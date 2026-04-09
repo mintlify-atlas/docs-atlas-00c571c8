@@ -1,0 +1,90 @@
+---
+title: "Blast radius"
+description: "Find every file, route, and model affected before you change a single line of code."
+---
+
+Blast radius tells you the full impact of changing a file before you touch it. It answers: "if I modify `src/db/index.ts`, what breaks?"
+
+The answer isn't just "files that import it directly." It's every file that transitively depends on it, every API route those files handle, every database model that gets touched, and every middleware layer in the path.
+
+## How it works
+
+codesight builds an import graph of your entire codebase during the base scan. When you run a blast radius analysis, it performs a **breadth-first search (BFS)** through that graph starting from your target file, traversing in reverse — finding all files that import the target, then all files that import those files, up to a configurable depth (default: 3 hops).
+
+From the set of affected files, it then identifies:
+- **Affected routes** — routes whose handler file is in the affected set
+- **Affected models** — database models referenced by affected files that touch the DB
+- **Affected middleware** — middleware layers registered in affected files
+
+This gives you a complete picture of the downstream impact before you make any changes.
+
+## How to run
+
+```bash
+npx codesight --blast src/db/index.ts
+```
+
+### Example output
+
+```
+  Blast Radius: src/db/index.ts
+  Depth: 3 hops
+
+  Affected files (10):
+    src/api/users.ts
+    src/api/projects.ts
+    src/api/webhooks.ts
+    src/auth/session.ts
+    src/jobs/notifications.ts
+    src/server.ts
+    src/auth/index.ts
+    src/jobs/cron.ts
+    src/cli.ts
+    src/index.ts
+
+  Affected routes (33):
+    GET /api/users/me — src/api/users.ts
+    POST /api/projects — src/api/projects.ts
+    POST /webhooks/stripe — src/api/webhooks.ts
+    ...
+
+  Affected models: user, session, account, project,
+    subscription, notification, audit_log
+```
+
+The output shows:
+- **Depth** — how many import hops were traversed
+- **Affected files** — every file that transitively imports the target
+- **Affected routes** — API endpoints whose handlers are in the affected set
+- **Affected models** — database models touched by affected code
+
+<Tip>
+Run blast radius before refactoring any high-impact file — especially the ones flagged in the dependency graph (most-imported files). A shared DB module, auth library, or type definition file can affect dozens of routes and models. Knowing this upfront prevents incomplete refactors and broken routes.
+</Tip>
+
+## Accuracy
+
+Tested on a production SaaS: changing the database module correctly identified 5 affected files across API, auth, and server layers, all routes touching the database, 12 affected models (complete schema), and a BFS depth of 3 hops through the import graph.
+
+## MCP usage
+
+When running as an [MCP server](/features/mcp-server), the `codesight_get_blast_radius` tool lets your AI assistant query blast radius on demand before making changes.
+
+```
+Tool: codesight_get_blast_radius
+Arguments:
+  file: "src/db/index.ts"
+  depth: 3
+```
+
+The tool also supports analyzing multiple files at once for combined impact:
+
+```
+Tool: codesight_get_blast_radius
+Arguments:
+  files: ["src/lib/auth.ts", "src/lib/session.ts"]
+```
+
+The MCP tool returns the same structured output as the CLI — affected files, routes, models, and middleware — directly in the AI's context. Your AI can then reason about the change scope before writing any code.
+
+Session caching means the import graph is computed once on first call and reused for subsequent blast radius queries in the same session. Use `codesight_refresh` to force a re-scan after significant changes.

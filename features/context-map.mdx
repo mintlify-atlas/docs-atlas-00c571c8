@@ -1,0 +1,168 @@
+---
+title: "Context map"
+description: "A compact, structured snapshot of your entire codebase — routes, schema, components, dependencies, and more."
+---
+
+The context map is the output of a base `npx codesight` scan. It compiles everything an AI assistant needs to understand your project into a single readable file — without opening a single source file.
+
+Instead of your AI spending thousands of tokens exploring files to answer "what routes exist?" or "what models are in the schema?", it reads one pre-compiled map.
+
+## Token savings at a glance
+
+| Project | Manual exploration | codesight scan | Reduction |
+|---|---|---|---|
+| SaaS A (138 files, Hono + Drizzle) | ~46,020 tokens | ~3,936 tokens | **11.7x** |
+| SaaS B (53 files, 3 workspaces) | ~26,130 tokens | ~3,629 tokens | **7.2x** |
+| SaaS C (40 files, FastAPI) | ~47,450 tokens | ~4,162 tokens | **11.4x** |
+
+The base scan delivers **7x–12x** token savings versus manual file exploration. Combine it with the [wiki](/features/wiki) for up to **131x** total reduction.
+
+## What CODESIGHT.md contains
+
+Running `npx codesight` produces `.codesight/CODESIGHT.md` — a single file that consolidates the output of all 8 parallel detectors. Your AI reads this once and starts every session with full project understanding.
+
+The file covers:
+
+- **Routes** — every API endpoint with method, path, URL params, and which services it touches
+- **Schema** — every database model with fields, types, constraints, and relations
+- **Components** — every UI component with its props
+- **Middleware** — auth guards, rate limiting, CORS, validation, error handlers
+- **Libraries** — exported functions with signatures from shared modules
+- **Dependency graph** — which files are imported the most (highest blast radius)
+- **Environment variables** — required vs optional, with source file references
+
+## Detector sections
+
+### Routes
+
+Not just paths. Every route includes its HTTP method, URL parameters, and tags that show which services the handler touches: `auth`, `db`, `cache`, `payment`, `email`, `queue`, `upload`, `ai`.
+
+```markdown
+- `GET` `/api/users/me` [auth, db, cache]
+- `PUT` `/api/users/me` [auth, db]
+- `POST` `/api/projects` [auth, db, payment]
+- `GET` `/api/projects/:id` params(id) [auth, db]
+- `POST` `/webhooks/stripe` [db, payment]
+- `GET` `/health`
+```
+
+Detects routes across 25+ frameworks automatically, including Express, Hono, Fastify, Next.js (App + Pages), NestJS, tRPC, FastAPI, Flask, Django, Rails, Phoenix, Gin, Actix, Laravel, ASP.NET Core, and more.
+
+### Schema
+
+Models, fields, types, primary keys, foreign keys, unique constraints, and relations. Parsed directly from ORM definitions via AST — no migration files needed.
+
+```markdown
+### user
+- id: text (pk)
+- name: text (required)
+- email: text (unique, required)
+- role: text (default, required)
+- stripeCustomerId: text (fk)
+
+### project
+- id: uuid (default, pk)
+- ownerId: text (fk, required)
+- name: text (required)
+- settings: jsonb (required)
+- _relations_: ownerId -> user.id
+```
+
+Supports 13 ORMs: Drizzle, Prisma, TypeORM, Mongoose, Sequelize, SQLAlchemy, Django ORM, ActiveRecord, Ecto, Eloquent, Entity Framework, Exposed, and raw SQL migrations.
+
+### Components
+
+UI components with their prop signatures. Supports React (props from TypeScript interfaces and destructuring), Vue, Svelte, Flutter widgets, and SwiftUI views. Auto-filters shadcn/ui and Radix primitives to keep output focused on your own components.
+
+### Middleware
+
+Auth guards, rate limiting, CORS policies, input validation, logging, and error handlers — pulled from the actual route chains and middleware registrations in your code.
+
+### Libraries
+
+Exported functions from shared modules with their signatures. Covers TypeScript, JavaScript, Python, Go, Dart, Swift, C#, and PHP.
+
+### Dependency graph
+
+The files imported by the most other files are the ones that break the most things when changed. codesight finds them and tells your AI to treat them carefully.
+
+```markdown
+## Most Imported Files (change these carefully)
+- `src/types/index.ts` — imported by **20** files
+- `src/db/index.ts` — imported by **12** files
+- `src/lib/auth.ts` — imported by **8** files
+- `src/lib/cache.ts` — imported by **6** files
+- `src/lib/env.ts` — imported by **5** files
+```
+
+### Environment variables
+
+Every `process.env` reference across the codebase, flagged as required or has a default, with the file where it appears.
+
+```markdown
+- `DATABASE_URL` **required** — .env.example
+- `REDIS_URL` (has default) — .env.example
+- `STRIPE_SECRET_KEY` **required** — src/lib/payments.ts
+- `STRIPE_WEBHOOK_SECRET` **required** — .env.example
+- `RESEND_API_KEY` **required** — .env.example
+- `JWT_SECRET` **required** — src/lib/auth.ts
+```
+
+## Output files
+
+Running `npx codesight` writes the following to `.codesight/`:
+
+<AccordionGroup>
+  <Accordion title="CODESIGHT.md — combined context map">
+    The primary output. One file containing all detector sections. This is what you share with your AI assistant at the start of each session. Sized for a single file load — typically 3,000–5,000 tokens for small-to-medium projects.
+  </Accordion>
+
+  <Accordion title="routes.md — API route index">
+    Every detected route with method, path, URL parameters, service tags, and the handler file. Can be used standalone when you only need routing information.
+  </Accordion>
+
+  <Accordion title="schema.md — database model reference">
+    All ORM models with field names, types, constraints (pk, fk, unique, required, default), and relations. Parsed directly from ORM declarations, not from migration files.
+  </Accordion>
+
+  <Accordion title="components.md — UI component inventory">
+    All UI components with their prop signatures. Only components defined in your own code — library primitives are filtered out.
+  </Accordion>
+
+  <Accordion title="libs.md — library export signatures">
+    Exported functions from shared modules with their TypeScript or language-native signatures. Useful for understanding utility layers and shared logic.
+  </Accordion>
+
+  <Accordion title="config.md — environment and configuration">
+    All environment variables with required/optional status and source file references, plus detected config files and key dependencies.
+  </Accordion>
+
+  <Accordion title="middleware.md — middleware layer">
+    Auth guards, rate limiting, CORS, validation, logging, and error handlers — extracted from route chains and middleware registrations.
+  </Accordion>
+
+  <Accordion title="graph.md — dependency graph">
+    The import graph: which files import what, and which files have the highest blast radius. Used internally for blast radius analysis and surfaced here as a reference.
+  </Accordion>
+</AccordionGroup>
+
+## How to use it with AI tools
+
+The context map works with any AI tool that reads markdown. For tool-specific setup and optimized configurations, see the [AI tool profiles](/guides/ai-tool-profiles) guide.
+
+<CardGroup cols={2}>
+  <Card title="Claude Code" icon="terminal">
+    Place `CODESIGHT.md` in your `CLAUDE.md` or use the MCP server for on-demand access. Run `npx codesight --profile claude-code` for an optimized config.
+  </Card>
+  <Card title="Cursor" icon="code">
+    Reference `.codesight/CODESIGHT.md` from `.cursorrules`. Run `npx codesight --profile cursor` for a ready-to-use config.
+  </Card>
+  <Card title="GitHub Copilot" icon="github">
+    Add the context map to `.github/copilot-instructions.md`. Run `npx codesight --profile copilot`.
+  </Card>
+  <Card title="OpenAI Codex" icon="file">
+    Reference the map from `codex.md`. Run `npx codesight --profile codex`.
+  </Card>
+</CardGroup>
+
+Run `npx codesight --init` to generate ready-to-use instruction files for all major AI tools at once.

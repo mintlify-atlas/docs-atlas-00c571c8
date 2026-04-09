@@ -1,0 +1,250 @@
+---
+title: "CLI options"
+description: "Complete reference for all codesight commands and flags."
+---
+
+## Quick reference
+
+```bash
+npx codesight                              # Scan current directory
+npx codesight ./my-project                 # Scan specific directory
+npx codesight --wiki                       # Generate wiki knowledge base
+npx codesight --init                       # Generate AI config files
+npx codesight --open                       # Open visual HTML report
+npx codesight --html                       # Generate HTML report without opening
+npx codesight --mcp                        # Start MCP server (14 tools)
+npx codesight --blast src/lib/db.ts        # Show blast radius for a file
+npx codesight --profile claude-code        # Optimized config for specific tool
+npx codesight --watch                      # Watch mode (add --wiki to auto-regenerate wiki)
+npx codesight --wiki --watch               # Watch + auto-regenerate wiki on changes
+npx codesight --hook                       # Install git pre-commit hook (includes wiki)
+npx codesight --benchmark                  # Detailed token savings breakdown
+npx codesight --json                       # Output as JSON
+npx codesight --mode knowledge             # Map .md knowledge base → KNOWLEDGE.md
+npx codesight --mode knowledge ~/vault     # Map Obsidian vault or any .md folder
+npx codesight --max-tokens 50000           # Trim output to fit token budget
+npx codesight --since HEAD~5               # Show routes from last 5 commits only
+npx codesight -o .ai-context               # Custom output directory
+npx codesight -d 5                         # Limit directory depth
+```
+
+## Scanning
+
+<ParamField path="[directory]" type="string">
+  Path to the directory to scan. Defaults to the current working directory.
+
+  ```bash
+  npx codesight ./my-project
+  ```
+</ParamField>
+
+<ParamField path="--mode" type="string" default="code">
+  Scan mode. Use `code` (default) to scan source files, or `knowledge` to map markdown notes into `KNOWLEDGE.md`.
+
+  ```bash
+  npx codesight --mode knowledge              # Scan current directory for .md files
+  npx codesight --mode knowledge ~/vault      # Scan an Obsidian vault
+  npx codesight --mode knowledge ./docs       # Scan a project docs folder
+  ```
+</ParamField>
+
+<ParamField path="--since" type="string">
+  Show only routes from files changed since the given git ref or commit. Useful for reviewing what changed in recent commits.
+
+  ```bash
+  npx codesight --since HEAD~5    # Routes from last 5 commits
+  npx codesight --since main      # Routes changed since main branch
+  ```
+</ParamField>
+
+<ParamField path="-d / --depth" type="number" default="10">
+  Limit directory traversal depth. Useful for large monorepos where you only need the top-level structure.
+
+  ```bash
+  npx codesight -d 5
+  ```
+</ParamField>
+
+## Output
+
+<ParamField path="-o / --output" type="string" default=".codesight">
+  Custom output directory name. All generated files will be written here.
+
+  ```bash
+  npx codesight -o .ai-context
+  ```
+</ParamField>
+
+<ParamField path="--json" type="boolean">
+  Output the full scan result as JSON instead of markdown. Useful for programmatic processing or piping into other tools.
+
+  ```bash
+  npx codesight --json
+  ```
+</ParamField>
+
+<ParamField path="--html" type="boolean">
+  Generate an interactive HTML report at `.codesight/report.html` without opening it in a browser.
+
+  ```bash
+  npx codesight --html
+  ```
+</ParamField>
+
+<ParamField path="--open" type="boolean">
+  Generate the interactive HTML report and open it immediately in your default browser.
+
+  ```bash
+  npx codesight --open
+  ```
+</ParamField>
+
+<ParamField path="--max-tokens" type="number">
+  Trim output to fit within the given token budget. Lower-priority items (libs, then components, then routes) are dropped first. High-priority routes tagged `auth`, `payment`, and `ai` are preserved.
+
+  ```bash
+  npx codesight --max-tokens 50000
+  ```
+</ParamField>
+
+## Automation
+
+<ParamField path="--watch" type="boolean">
+  Re-scan automatically whenever source or config files change. Combine with `--wiki` to keep the wiki current as you code.
+
+  ```bash
+  npx codesight --watch
+  npx codesight --wiki --watch
+  ```
+
+  Triggers on: `.ts`, `.tsx`, `.js`, `.jsx`, `.mjs`, `.cjs`, `.py`, `.go`, `.vue`, `.svelte`, `.rb`, `.ex`, `.exs`, `.java`, `.kt`, `.rs`, `.php`, `.json`, `.yaml`, `.yml`, `.toml`, `.env`, `.prisma`, `.graphql`, `.gql`
+
+  Ignores: `node_modules`, `.git`, `.next`, `dist`, `build`, and the output directory.
+</ParamField>
+
+<ParamField path="--hook" type="boolean">
+  Install a git pre-commit hook that regenerates the codesight output (including wiki) on every commit. Keeps your AI context fresh without any manual steps.
+
+  ```bash
+  npx codesight --hook
+  ```
+</ParamField>
+
+## AI tools
+
+<ParamField path="--wiki" type="boolean">
+  Generate a persistent wiki knowledge base in `.codesight/wiki/`. Produces an `index.md` catalog (~200 tokens) and one article per subsystem (auth, database, payments, etc.).
+
+  ```bash
+  npx codesight --wiki
+  ```
+</ParamField>
+
+<ParamField path="--init" type="boolean">
+  Generate ready-to-use instruction files for every major AI coding tool: `CLAUDE.md`, `.cursorrules`, `.github/copilot-instructions.md`, `codex.md`, and `AGENTS.md`.
+
+  ```bash
+  npx codesight --init
+  ```
+</ParamField>
+
+<ParamField path="--profile" type="string">
+  Generate an optimized config file for a specific AI tool. Each profile includes your project summary, stack info, high-impact files, required env vars, and tool-specific instructions.
+
+  Accepted values: `claude-code`, `cursor`, `codex`, `copilot`, `windsurf`
+
+  ```bash
+  npx codesight --profile claude-code
+  npx codesight --profile cursor
+  npx codesight --profile codex
+  npx codesight --profile copilot
+  npx codesight --profile windsurf
+  ```
+</ParamField>
+
+<ParamField path="--mcp" type="boolean">
+  Start codesight as a Model Context Protocol (MCP) server. Claude Code and Cursor connect to it directly to query project context on demand via 14 specialized tools.
+
+  ```bash
+  npx codesight --mcp
+  ```
+
+  Add to your Claude Code config (`claude_desktop_config.json`):
+
+  ```json
+  {
+    "mcpServers": {
+      "codesight": {
+        "command": "npx",
+        "args": ["codesight", "--mcp"]
+      }
+    }
+  }
+  ```
+</ParamField>
+
+## Analysis
+
+<ParamField path="--telemetry" type="boolean">
+  Run real before-and-after token measurement on your project. Measures the actual tokens your AI would spend exploring the project manually versus reading the codesight output. Results are written to `.codesight/telemetry.md`.
+
+  ```bash
+  npx codesight --telemetry
+  ```
+
+  Example output:
+
+  ```
+  Telemetry Results:
+    routes: 11.7x reduction (46,020 → 3,936 tokens)
+    schema: 8.4x reduction (3,600 → 428 tokens)
+    Average: 11.2x | Tool calls saved: 43
+  ```
+</ParamField>
+
+<ParamField path="--eval" type="boolean">
+  Run precision and recall benchmarks against the built-in eval fixtures. Used to verify detector accuracy across framework/ORM combinations. Reports route recall, schema recall, and false positive counts.
+
+  ```bash
+  npx codesight --eval
+  ```
+</ParamField>
+
+<ParamField path="--blast" type="string">
+  Show the blast radius for a file: all transitively affected files, routes, models, and middleware, via BFS through the import graph.
+
+  ```bash
+  npx codesight --blast src/lib/db.ts
+  npx codesight --blast src/auth/session.ts
+  ```
+</ParamField>
+
+<ParamField path="--benchmark" type="boolean">
+  Show a detailed token savings breakdown: what was found, the estimated exploration cost per item, total manual exploration cost, and tokens saved per conversation.
+
+  ```bash
+  npx codesight --benchmark
+  ```
+
+  Example output:
+
+  ```
+  Token Savings Breakdown:
+  ┌──────────────────────────────────────────────────┐
+  │ What codesight found         │ Exploration cost   │
+  ├──────────────────────────────┼────────────────────┤
+  │  38 routes                   │ ~15,200 tokens     │
+  │  12 schema models            │ ~ 3,600 tokens     │
+  │   0 components               │       0 tokens     │
+  │  30 library files            │ ~ 6,000 tokens     │
+  │  12 env vars                 │ ~ 1,200 tokens     │
+  │   5 middleware               │ ~ 1,000 tokens     │
+  │  20 hot files                │ ~ 3,000 tokens     │
+  │ 138 files (search overhead)  │ ~11,040 tokens     │
+  ├──────────────────────────────┼────────────────────┤
+  │ codesight output             │ ~ 3,936 tokens     │
+  │ Manual exploration (1.3x)    │ ~46,020 tokens     │
+  │ SAVED PER CONVERSATION       │ ~42,084 tokens     │
+  └──────────────────────────────┴────────────────────┘
+  ```
+</ParamField>

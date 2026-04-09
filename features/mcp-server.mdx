@@ -1,0 +1,109 @@
+---
+title: "MCP server"
+description: "14 specialized tools that let Claude Code and Cursor query your codebase on demand."
+---
+
+The MCP server exposes codesight's analysis as a set of callable tools for AI assistants that support the Model Context Protocol. Instead of loading a static context file at session start, your AI queries exactly what it needs — routes filtered by prefix, a specific model's schema, blast radius for a file it's about to change.
+
+This is different from the static scan in two key ways:
+
+- **On-demand:** the AI pulls context when it needs it, not upfront. "What models are in the payments domain?" triggers one targeted tool call rather than loading the full context map.
+- **Filterable:** tools accept parameters to narrow results. `codesight_get_routes` with `prefix="/api/users"` returns only user routes. `codesight_get_schema` with `model="subscription"` returns only the subscription model.
+
+## How to start
+
+```bash
+npx codesight --mcp
+```
+
+This starts codesight as an MCP server over stdio, implementing the JSON-RPC 2.0 protocol. Claude Code and Cursor connect to it automatically via their MCP configuration.
+
+## Setup
+
+<Tabs>
+  <Tab title="Claude Code">
+    Add to your Claude Code MCP configuration (typically `~/.claude/claude_desktop_config.json` or the project-level `.claude/settings.json`):
+
+    ```json
+    {
+      "mcpServers": {
+        "codesight": {
+          "command": "npx",
+          "args": ["codesight", "--mcp"]
+        }
+      }
+    }
+    ```
+
+    Run `npx codesight --profile claude-code` to generate an optimized `CLAUDE.md` that includes instructions on how Claude should use the MCP tools.
+  </Tab>
+
+  <Tab title="Cursor">
+    Add codesight to Cursor's MCP settings under **Settings → MCP**:
+
+    ```json
+    {
+      "mcpServers": {
+        "codesight": {
+          "command": "npx",
+          "args": ["codesight", "--mcp"]
+        }
+      }
+    }
+    ```
+
+    Run `npx codesight --profile cursor` to generate a `.cursorrules` file that points Cursor at the right codesight outputs and MCP tools.
+  </Tab>
+
+  <Tab title="OpenAI Codex CLI">
+    Add to `~/.codex/config.toml`:
+
+    ```toml
+    [mcp_servers.codesight]
+    command = "npx"
+    args = ["codesight", "--mcp"]
+    startup_timeout_sec = 60
+    ```
+
+    <Warning>
+      `npx` must resolve the package on first run, which can exceed Codex CLI's default 30-second startup timeout. Set `startup_timeout_sec = 60` in the config, or install globally and use `command = "codesight"` instead — global installs start significantly faster:
+
+      ```bash
+      npm install -g codesight
+      ```
+
+      Then in `~/.codex/config.toml`:
+
+      ```toml
+      [mcp_servers.codesight]
+      command = "codesight"
+      args = ["--mcp"]
+      ```
+    </Warning>
+  </Tab>
+</Tabs>
+
+## Session caching
+
+The first tool call in a session triggers a full project scan (185–2,800ms depending on project size). All subsequent calls in the same session return instantly from cache — no re-scanning.
+
+Use `codesight_refresh` to force a re-scan after making significant changes to the codebase.
+
+## All 14 tools
+
+| Tool | Description |
+|---|---|
+| `codesight_scan` | Full project scan. Returns the complete context map with routes, schema, components, libraries, config, middleware, and dependency graph. Use for initial project understanding. |
+| `codesight_get_summary` | Compact overview (~500 tokens). Stack, key stats, high-impact files, required env vars. Use this before diving deeper. |
+| `codesight_get_routes` | API routes with methods, paths, params, tags, and handler files. Filter by path prefix, service tag (`auth`, `db`, `payment`, `ai`), or HTTP method. |
+| `codesight_get_schema` | Database models with fields, types, constraints, and relations. Filter by model name (partial match). |
+| `codesight_get_blast_radius` | Impact analysis before changing a file. Returns all transitively affected files, routes, models, and middleware. Accepts a single file or a list of files. |
+| `codesight_get_env` | Environment variables across the codebase with required/optional status and source file. Pass `required_only: true` to filter to vars with no defaults. |
+| `codesight_get_hot_files` | Most-imported files with configurable limit. These have the highest blast radius — changes here affect the most other files. |
+| `codesight_get_wiki_index` | Wiki catalog (~200 tokens). Lists all available wiki articles with one-line summaries. Read at session start for instant project orientation. |
+| `codesight_get_wiki_article` | Read one wiki article by name (`auth`, `database`, `payments`, etc.). Each article covers one subsystem in ~300–500 tokens. Much cheaper than loading the full context map. |
+| `codesight_lint_wiki` | Health check the wiki: orphan articles, missing cross-links, stale content. Run after significant changes. |
+| `codesight_get_events` | Event queues, Kafka topics, Redis pub/sub channels, and EventEmitter events. Filter by system: `bullmq`, `kafka`, `redis-pub-sub`, `socket.io`, `eventemitter`. |
+| `codesight_get_coverage` | Test coverage map: which routes and models have corresponding test files. Shows coverage percentage and lists uncovered endpoints. |
+| `codesight_refresh` | Force re-scan. Use after making significant changes to get updated context. Results are cached per session. |
+| `codesight_get_knowledge` | Knowledge map from markdown notes (ADRs, meeting notes, specs). Shows decisions, open questions, and a note index by type. Run `--mode knowledge` first. |

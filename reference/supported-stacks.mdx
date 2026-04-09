@@ -1,0 +1,219 @@
+---
+title: "Supported stacks"
+description: "Every framework, ORM, and language supported by codesight detectors."
+---
+
+<Note>
+  TypeScript projects get full AST precision using the TypeScript compiler API. All other languages use battle-tested regex detection across the same 30+ frameworks. AST detection is reported in scan output: `Analyzing... done (AST: 60 routes, 18 models, 16 components)`.
+</Note>
+
+<Tabs>
+  <Tab title="Routes">
+    codesight detects API routes across 30+ frameworks, grouped by language.
+
+    **TypeScript / JavaScript**
+
+    | Framework | Notes |
+    |---|---|
+    | Hono | Route chains + middleware (AST) |
+    | Express | Route chains + middleware (AST) |
+    | Fastify | Route chains + middleware (AST) |
+    | Koa | Route chains + middleware (AST) |
+    | NestJS | Decorator combining: `@Controller` + `@Get/:id` → `/users/:id` (AST) |
+    | tRPC | Router nesting + procedure types (AST) |
+    | Elysia | Route chains + middleware (AST) |
+    | AdonisJS | Route definitions |
+    | Next.js (App Router) | `app/` directory route handlers |
+    | Next.js (Pages Router) | `pages/api/` route handlers |
+    | SvelteKit | `+server.ts` API routes |
+    | Remix | `loader` / `action` exports |
+    | Nuxt | `server/api/` routes |
+    | `http.createServer` | Raw Node.js HTTP server |
+
+    **Python**
+
+    | Framework | Notes |
+    |---|---|
+    | FastAPI | Decorator-based routes |
+    | Flask | `@app.route` and Blueprint routes |
+    | Django | `urlpatterns` and class-based views |
+
+    **Go**
+
+    | Framework | Notes |
+    |---|---|
+    | `net/http` | Standard library handler registration |
+    | Gin | `router.GET`, `router.POST`, etc. |
+    | Fiber | `app.Get`, `app.Post`, etc. |
+    | Echo | `e.GET`, `e.POST`, etc. |
+    | Chi | `r.Get`, `r.Post`, etc. |
+
+    **Ruby**
+
+    | Framework | Notes |
+    |---|---|
+    | Rails | `routes.rb` resource and route declarations |
+
+    **PHP**
+
+    | Framework | Notes |
+    |---|---|
+    | Laravel | `routes/web.php` and `routes/api.php` |
+
+    **Java / Kotlin**
+
+    | Framework | Notes |
+    |---|---|
+    | Spring Boot | `@RequestMapping`, `@GetMapping`, etc. |
+    | Ktor | `routing {}` DSL |
+
+    **Rust**
+
+    | Framework | Notes |
+    |---|---|
+    | Actix-web | `web::get()`, `web::post()`, etc. |
+    | Axum | `Router::new().route(...)` |
+
+    **C#**
+
+    | Framework | Notes |
+    |---|---|
+    | ASP.NET Core (controllers) | `[HttpGet]`, `[Route]` attributes |
+    | ASP.NET Core (minimal API) | `app.MapGet`, `app.MapPost`, etc. |
+
+    **Swift**
+
+    | Framework | Notes |
+    |---|---|
+    | Vapor | `app.get`, `app.post`, etc. |
+
+    **Dart**
+
+    | Framework | Notes |
+    |---|---|
+    | Flutter (go_router) | `GoRoute` declarations |
+
+    **Elixir**
+
+    | Framework | Notes |
+    |---|---|
+    | Phoenix | `router.ex` scope and pipeline declarations |
+  </Tab>
+  <Tab title="Schema">
+    codesight parses database models from 13 ORMs, extracting fields, types, primary keys, foreign keys, unique constraints, and relations.
+
+    | ORM | Language | Notes |
+    |---|---|---|
+    | Drizzle | TypeScript | Full field chain parsing via AST: `.primaryKey()`, `.notNull()`, `.references()` |
+    | Prisma | TypeScript | `schema.prisma` model declarations |
+    | TypeORM | TypeScript | `@Entity`, `@Column` decorator combining (AST) |
+    | Mongoose | TypeScript / JavaScript | Schema definition objects (AST) |
+    | Sequelize | TypeScript / JavaScript | `define` and class-based models |
+    | SQLAlchemy | Python | `Column(...)` declarations in model classes |
+    | Django ORM | Python | `models.Model` field declarations |
+    | ActiveRecord | Ruby | Schema inference from `schema.rb` and migrations |
+    | Ecto | Elixir | `schema` macro and `field` declarations |
+    | Eloquent | PHP | `fillable`, `casts`, and migration declarations |
+    | Entity Framework | C# | `DbSet<T>` and model property annotations |
+    | GORM | Go | Struct field tags |
+    | Exposed | Kotlin | `object : Table()` declarations |
+
+    Example parsed output:
+
+    ```markdown
+    ### user
+    - id: text (pk)
+    - name: text (required)
+    - email: text (unique, required)
+    - role: text (default, required)
+    - stripeCustomerId: text (fk)
+
+    ### project
+    - id: uuid (default, pk)
+    - ownerId: text (fk, required)
+    - name: text (required)
+    - settings: jsonb (required)
+    - _relations_: ownerId -> user.id
+    ```
+  </Tab>
+  <Tab title="Components">
+    codesight detects UI components and extracts their props.
+
+    | Framework | What's detected | Notes |
+    |---|---|---|
+    | React | Functional components with TypeScript interfaces, destructured props, `forwardRef`, `memo` | AST precision for prop extraction |
+    | Vue | Single-file components (`.vue`) | `defineProps` and options API |
+    | Svelte | `.svelte` components | `export let` props |
+    | Flutter widgets | `StatelessWidget`, `StatefulWidget`, `ConsumerWidget` | Constructor param extraction |
+    | SwiftUI views | Structs conforming to `View` | `@State`, `@Binding`, `@ObservedObject` props |
+
+    <Note>
+      shadcn/ui and Radix UI primitives are automatically filtered out. Only your project's own components appear in the output.
+    </Note>
+
+    Example output:
+
+    ```markdown
+    ### UserCard
+    - file: src/components/UserCard.tsx
+    - props: userId, name, avatarUrl, onEdit
+
+    ### ProjectList
+    - file: src/components/ProjectList.tsx
+    - props: projects, onSelect, isLoading
+    ```
+  </Tab>
+  <Tab title="Libraries">
+    codesight extracts exported functions, classes, constants, types, interfaces, and enums from library files — with their signatures.
+
+    | Language | What's detected |
+    |---|---|
+    | TypeScript | `export function`, `export class`, `export const`, `export type`, `export interface`, `export enum` |
+    | JavaScript | `module.exports`, named exports |
+    | Python | Top-level `def`, `class`, and `__all__` exports |
+    | Go | Exported (capitalized) functions and types |
+    | Dart | Public classes and functions |
+    | Swift | Public functions, classes, structs, and protocols |
+    | C# | Public methods, classes, and interfaces |
+    | PHP | Public functions and classes |
+  </Tab>
+  <Tab title="Languages">
+    codesight supports 14 languages. TypeScript projects get full AST precision; all others use regex detection.
+
+    | Language | AST | Detection |
+    |---|---|---|
+    | TypeScript | Yes | Full AST via TypeScript compiler API |
+    | JavaScript | Partial | AST where TypeScript is available, regex fallback |
+    | Python | No | Regex |
+    | Go | No | Regex |
+    | Ruby | No | Regex |
+    | Elixir | No | Regex |
+    | Java | No | Regex |
+    | Kotlin | No | Regex |
+    | Rust | No | Regex |
+    | PHP | No | Regex |
+    | Dart | No | Regex |
+    | Swift | No | Regex |
+    | C# | No | Regex |
+    | Mixed (monorepos) | Partial | Per-workspace detection |
+  </Tab>
+</Tabs>
+
+## Monorepo support
+
+codesight detects and scans monorepo workspaces automatically.
+
+| Workspace manager | Support |
+|---|---|
+| pnpm workspaces | Auto-detected from `pnpm-workspace.yaml` |
+| npm workspaces | Auto-detected from `package.json` `workspaces` field |
+| yarn workspaces | Auto-detected from `package.json` `workspaces` field |
+| Mixed-language workspaces | Each workspace scanned with the appropriate language detector (e.g. Next.js + Laravel, SwiftUI + Vapor) |
+
+When a monorepo is detected, scan output includes a workspace summary:
+
+```
+Monorepo: api, web, packages/ui, packages/shared
+```
+
+Routes, models, and components from all workspaces are merged into a single context map.

@@ -1,0 +1,154 @@
+---
+title: "Configuration"
+description: "Customize codesight output with flags and configuration options."
+---
+
+<Note>
+  codesight requires zero configuration to run. No API keys, no account setup, no config files. Run `npx codesight` in any project root and it works.
+</Note>
+
+## CLI flags
+
+All configuration is available via CLI flags. See [CLI options](/reference/cli-options) for the full reference. The most common customization flags:
+
+| Flag | Default | Purpose |
+|---|---|---|
+| `-o <dir>` | `.codesight` | Change the output directory |
+| `-d <depth>` | `10` | Limit directory traversal depth |
+| `--max-tokens <n>` | unlimited | Trim output to fit a token budget |
+| `--json` | off | Output as JSON instead of markdown |
+| `--since <ref>` | off | Show only routes from recently changed files |
+
+## Config file
+
+For persistent settings, create a `codesight.config.json` (or `.js`, `.mjs`, `.ts`) in your project root, or add a `"codesight"` field to `package.json`.
+
+CLI flags always take precedence over config file values.
+
+**Supported config file names (searched in order):**
+
+1. `codesight.config.ts`
+2. `codesight.config.js`
+3. `codesight.config.mjs`
+4. `codesight.config.json`
+5. `package.json` → `"codesight"` field
+
+**Example `codesight.config.json`:**
+
+```json
+{
+  "outputDir": ".ai-context",
+  "maxDepth": 6,
+  "maxTokens": 50000,
+  "ignorePatterns": ["**/fixtures/**", "**/e2e/**"],
+  "disableDetectors": ["graphql"],
+  "hotFileThreshold": 5
+}
+```
+
+**Example `package.json` field:**
+
+```json
+{
+  "codesight": {
+    "outputDir": ".codesight",
+    "maxDepth": 8
+  }
+}
+```
+
+### All config options
+
+| Option | Type | Default | Description |
+|---|---|---|---|
+| `outputDir` | string | `.codesight` | Output directory name |
+| `maxDepth` | number | `10` | Maximum directory traversal depth |
+| `maxTokens` | number | — | Trim output to fit token budget |
+| `profile` | string | — | AI tool profile: `claude-code`, `cursor`, `codex`, `copilot`, `windsurf`, `generic` |
+| `ignorePatterns` | string[] | `[]` | Additional glob patterns to skip (merged with `.codesightignore`) |
+| `disableDetectors` | string[] | `[]` | Detectors to skip: `routes`, `schema`, `components`, `libs`, `config`, `middleware`, `graph`, `graphql`, `events` |
+| `customTags` | object | — | Custom route tags: `{ "billing": ["stripe", "payment"] }` |
+| `customRoutePatterns` | object[] | — | Custom route detection patterns: `[{ "pattern": "router\\.handle\\(", "method": "ALL" }]` |
+| `blastRadiusDepth` | number | `5` | Max BFS depth for blast radius analysis |
+| `hotFileThreshold` | number | `3` | Minimum import count to be considered a "hot file" |
+| `collapseCrud` | boolean | `true` | Collapse standard CRUD route groups into summary lines |
+| `plugins` | object[] | — | Plugin hooks for custom detectors and post-processors |
+
+## Ignore patterns
+
+Create a `.codesightignore` file in your project root using gitignore-style patterns to exclude files and directories from scanning.
+
+```
+# .codesightignore
+**/fixtures/**
+**/e2e/**
+**/generated/**
+**/migrations/**
+**/seed/**
+```
+
+Patterns in `.codesightignore` are merged with any `ignorePatterns` set in the config file. codesight always ignores `node_modules`, `.git`, build output, and the output directory itself.
+
+## The .codesight/ directory
+
+By default, codesight writes all output to `.codesight/` in your project root:
+
+```
+.codesight/
+  CODESIGHT.md     Combined context map (one file, full project understanding)
+  routes.md        Every API route with method, path, params, and what it touches
+  schema.md        Every database model with fields, types, keys, and relations
+  components.md    Every UI component with its props
+  libs.md          Every library export with function signatures
+  config.md        Every env var (required vs default), config files, key deps
+  middleware.md    Auth, rate limiting, CORS, validation, logging, error handlers
+  graph.md         Which files import what and which break the most things if changed
+  report.html      Interactive visual dashboard (generated with --html or --open)
+  wiki/            Wiki knowledge base (generated with --wiki)
+  KNOWLEDGE.md     Knowledge map from .md notes (generated with --mode knowledge)
+```
+
+Commit `.codesight/` to version control so every team member and CI environment starts with current context.
+
+## Watch mode
+
+`--watch` re-scans automatically when source or config files change. File types that trigger a re-scan:
+
+```
+.ts  .tsx  .js  .jsx  .mjs  .cjs
+.py  .go  .vue  .svelte  .rb  .ex  .exs
+.java  .kt  .rs  .php
+.json  .yaml  .yml  .toml  .env
+.prisma  .graphql  .gql
+```
+
+Directories always ignored in watch mode: `node_modules`, `.git`, `.next`, `.nuxt`, `.svelte-kit`, `__pycache__`, `.venv`, `dist`, `build`, `out`, `.output`, `coverage`, `.turbo`, `.vercel`, `.cache`, and the output directory.
+
+<Note>
+  Use `--profile <tool>` to generate a tool-specific config file for Claude Code, Cursor, Codex, Copilot, or Windsurf. Each profile writes to the correct location for that tool (e.g., `CLAUDE.md` for Claude Code, `.cursorrules` for Cursor) and includes tool-specific instructions for using codesight outputs.
+</Note>
+
+## Incremental scanning
+
+`--since <ref>` filters the output to show only routes from files changed since the given git ref. The full scan still runs — filtering is applied to the result.
+
+```bash
+npx codesight --since HEAD~5      # Routes from last 5 commits
+npx codesight --since main        # Routes changed since main branch
+npx codesight --since v1.2.0      # Routes changed since a tag
+```
+
+This is useful in CI for surfacing what changed in a pull request, or for focused review after a batch of commits.
+
+## Token budget
+
+`--max-tokens <n>` trims the output to fit within a token budget. Items are removed in this priority order (lowest importance first):
+
+1. Library exports (trimmed to 70% at a time)
+2. Components (trimmed to 70% at a time)
+3. Routes (trimmed to 80%, preserving auth/payment/ai-tagged routes)
+4. Schema models (never trimmed)
+
+```bash
+npx codesight --max-tokens 50000   # Fit output in a 50K token context window
+```

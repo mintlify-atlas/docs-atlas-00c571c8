@@ -1,0 +1,390 @@
+---
+title: "MCP tools"
+description: "Complete reference for all 14 codesight MCP tools."
+---
+
+## Overview
+
+Start the MCP server with:
+
+```bash
+npx codesight --mcp
+```
+
+Add to your Claude Code config (`claude_desktop_config.json`):
+
+```json
+{
+  "mcpServers": {
+    "codesight": {
+      "command": "npx",
+      "args": ["codesight", "--mcp"]
+    }
+  }
+}
+```
+
+For OpenAI Codex CLI (`~/.codex/config.toml`):
+
+```toml
+[mcp_servers.codesight]
+command = "npx"
+args = ["codesight", "--mcp"]
+startup_timeout_sec = 60
+```
+
+<Note>
+  The MCP server caches scan results for the session. The first call scans the project (185ms–2.8s depending on size). Every subsequent call returns instantly from cache. Use `codesight_refresh` to force a re-scan after significant changes.
+</Note>
+
+## Tools
+
+<AccordionGroup>
+  <Accordion title="codesight_scan — Full project scan">
+    Returns the complete AI context map: routes, schema, components, libraries, config, middleware, and dependency graph. This is the full ~3K–5K token output.
+
+    **When to use:** Initial project understanding at the start of a session, or when you need comprehensive context across all detectors.
+
+    **Parameters:**
+
+    | Parameter | Type | Required | Description |
+    |---|---|---|---|
+    | `directory` | string | No | Directory to scan (defaults to cwd) |
+
+    **Example:**
+
+    ```json
+    {
+      "name": "codesight_scan",
+      "arguments": {}
+    }
+    ```
+  </Accordion>
+
+  <Accordion title="codesight_get_summary — Compact overview (~500 tokens)">
+    Returns a compact project summary: stack, key stats (route count, model count, component count, env var count), high-impact files, and required environment variables. Roughly 500 tokens.
+
+    **When to use:** First call at session start to orient quickly before deciding which targeted tools to call next.
+
+    **Parameters:**
+
+    | Parameter | Type | Required | Description |
+    |---|---|---|---|
+    | `directory` | string | No | Directory (defaults to cwd) |
+
+    **Example:**
+
+    ```json
+    {
+      "name": "codesight_get_summary",
+      "arguments": {}
+    }
+    ```
+
+    **Example output:**
+
+    ```
+    # my-saas
+    Stack: hono | drizzle | react | typescript
+
+    38 routes | 12 models | 10 components | 12 env vars | 5 middleware | 847 import links
+    Token savings: ~42,084 per conversation
+
+    Key API areas: /api/users, /api/projects, /webhooks/stripe
+    High-impact files: src/db/index.ts, src/lib/auth.ts, src/types/index.ts
+    Required env: DATABASE_URL, STRIPE_SECRET_KEY, JWT_SECRET +2 more
+    ```
+  </Accordion>
+
+  <Accordion title="codesight_get_routes — Routes filtered by prefix, tag, or method">
+    Returns API routes with methods, paths, URL params, tags (auth, db, cache, payment, ai, etc.), and handler file paths. Supports filtering.
+
+    **When to use:** Before working on a specific API area, checking what endpoints exist, or understanding what routes touch a particular service (e.g., all payment routes).
+
+    **Parameters:**
+
+    | Parameter | Type | Required | Description |
+    |---|---|---|---|
+    | `directory` | string | No | Directory (defaults to cwd) |
+    | `prefix` | string | No | Filter by path prefix, e.g. `/api/users` |
+    | `tag` | string | No | Filter by tag: `auth`, `db`, `payment`, `cache`, `ai`, `queue`, `email` |
+    | `method` | string | No | Filter by HTTP method: `GET`, `POST`, `PUT`, `DELETE`, `PATCH` |
+
+    **Example:**
+
+    ```json
+    {
+      "name": "codesight_get_routes",
+      "arguments": {
+        "prefix": "/api/users",
+        "tag": "auth"
+      }
+    }
+    ```
+  </Accordion>
+
+  <Accordion title="codesight_get_schema — Schema filtered by model name">
+    Returns database models with field names, types, constraints (pk, fk, unique, nullable, default), and relations. Parsed from your ORM definitions.
+
+    **When to use:** Before writing a migration, checking field types, understanding model relations, or writing queries.
+
+    **Parameters:**
+
+    | Parameter | Type | Required | Description |
+    |---|---|---|---|
+    | `directory` | string | No | Directory (defaults to cwd) |
+    | `model` | string | No | Filter by model name (partial match, case-insensitive) |
+
+    **Example:**
+
+    ```json
+    {
+      "name": "codesight_get_schema",
+      "arguments": {
+        "model": "user"
+      }
+    }
+    ```
+  </Accordion>
+
+  <Accordion title="codesight_get_blast_radius — Impact analysis before changing a file">
+    Runs BFS through the import graph to find all transitively affected files, routes, models, and middleware for a given file (or set of files). Default traversal depth is 3 hops.
+
+    **When to use:** Before refactoring or modifying a shared file (e.g., a database module, auth helper, or type definition), to understand what will break.
+
+    **Parameters:**
+
+    | Parameter | Type | Required | Description |
+    |---|---|---|---|
+    | `directory` | string | No | Directory (defaults to cwd) |
+    | `file` | string | No | Single file path (relative to project root) |
+    | `files` | string[] | No | Multiple file paths for combined blast radius |
+    | `depth` | number | No | Max traversal depth (default: 3) |
+
+    **Example:**
+
+    ```json
+    {
+      "name": "codesight_get_blast_radius",
+      "arguments": {
+        "file": "src/db/index.ts",
+        "depth": 3
+      }
+    }
+    ```
+  </Accordion>
+
+  <Accordion title="codesight_get_env — Environment variables">
+    Returns all environment variables found across the codebase, with required/has-default status and the source file where each is referenced.
+
+    **When to use:** Setting up a new environment, debugging missing env vars, or checking what's needed before deployment.
+
+    **Parameters:**
+
+    | Parameter | Type | Required | Description |
+    |---|---|---|---|
+    | `directory` | string | No | Directory (defaults to cwd) |
+    | `required_only` | boolean | No | Only show required vars (those with no default) |
+
+    **Example:**
+
+    ```json
+    {
+      "name": "codesight_get_env",
+      "arguments": {
+        "required_only": true
+      }
+    }
+    ```
+  </Accordion>
+
+  <Accordion title="codesight_get_hot_files — Most imported files">
+    Returns the most-imported files in the project, ordered by import count. Files imported by many others have the highest blast radius — changing them affects the most code.
+
+    **When to use:** Before a refactor, to identify which files require the most care. Also useful for understanding the project's core abstractions.
+
+    **Parameters:**
+
+    | Parameter | Type | Required | Description |
+    |---|---|---|---|
+    | `directory` | string | No | Directory (defaults to cwd) |
+    | `limit` | number | No | Number of files to return (default: 15) |
+
+    **Example:**
+
+    ```json
+    {
+      "name": "codesight_get_hot_files",
+      "arguments": {
+        "limit": 10
+      }
+    }
+    ```
+  </Accordion>
+
+  <Accordion title="codesight_get_events — Background events and queues">
+    Returns async events, job queues, Kafka topics, Redis pub/sub channels, Socket.io rooms, and EventEmitter events detected in the project. Grouped by system.
+
+    **When to use:** Understanding async data flows, debugging queue processing, or adding a new background job.
+
+    **Parameters:**
+
+    | Parameter | Type | Required | Description |
+    |---|---|---|---|
+    | `directory` | string | No | Directory (defaults to cwd) |
+    | `system` | string | No | Filter by system: `bullmq`, `kafka`, `redis-pub-sub`, `socket.io`, `eventemitter` |
+
+    **Example:**
+
+    ```json
+    {
+      "name": "codesight_get_events",
+      "arguments": {
+        "system": "bullmq"
+      }
+    }
+    ```
+  </Accordion>
+
+  <Accordion title="codesight_get_coverage — Test coverage map">
+    Returns a test coverage summary: which routes and models have corresponding test files, the coverage percentage, and a list of uncovered endpoints.
+
+    **When to use:** Identifying gaps in test coverage before a release, or deciding where to add tests next.
+
+    **Parameters:**
+
+    | Parameter | Type | Required | Description |
+    |---|---|---|---|
+    | `directory` | string | No | Directory (defaults to cwd) |
+
+    **Example:**
+
+    ```json
+    {
+      "name": "codesight_get_coverage",
+      "arguments": {}
+    }
+    ```
+
+    Detects test files matching: `*.test.ts`, `*.spec.ts`, `test_*.py`, `*_test.go`, and other standard conventions per language.
+  </Accordion>
+
+  <Accordion title="codesight_refresh — Force re-scan">
+    Clears the session cache and runs a fresh scan. Returns a summary of what was found.
+
+    **When to use:** After adding new routes, models, or making significant structural changes mid-session.
+
+    **Parameters:**
+
+    | Parameter | Type | Required | Description |
+    |---|---|---|---|
+    | `directory` | string | No | Directory (defaults to cwd) |
+
+    **Example:**
+
+    ```json
+    {
+      "name": "codesight_refresh",
+      "arguments": {}
+    }
+    ```
+  </Accordion>
+
+  <Accordion title="codesight_get_wiki_index — Wiki catalog (~200 tokens)">
+    Returns the wiki `index.md` — a catalog of all generated wiki articles with one-line summaries. Approximately 200 tokens.
+
+    **When to use:** At session start, as a lightweight alternative to loading the full context map. Read the index first, then pull the one relevant article per question.
+
+    Requires running `npx codesight --wiki` first to generate the wiki.
+
+    **Parameters:**
+
+    | Parameter | Type | Required | Description |
+    |---|---|---|---|
+    | `directory` | string | No | Directory (defaults to cwd) |
+
+    **Example:**
+
+    ```json
+    {
+      "name": "codesight_get_wiki_index",
+      "arguments": {}
+    }
+    ```
+  </Accordion>
+
+  <Accordion title="codesight_get_wiki_article — Read one wiki article by name">
+    Returns a single wiki article in narrative form (~300–500 tokens). Each article covers one subsystem: auth flows, database models, payment routes, UI components, etc.
+
+    **When to use:** Targeted questions about a specific subsystem. Much cheaper than loading the full context map.
+
+    - "How does auth work?" → `article: "auth"`
+    - "What models exist?" → `article: "database"`
+    - "What payment routes are there?" → `article: "payments"`
+    - "Give me an architecture overview" → `article: "overview"`
+
+    Requires running `npx codesight --wiki` first.
+
+    **Parameters:**
+
+    | Parameter | Type | Required | Description |
+    |---|---|---|---|
+    | `directory` | string | No | Directory (defaults to cwd) |
+    | `article` | string | Yes | Article name without `.md` extension (e.g. `overview`, `auth`, `payments`, `database`, `ui`) |
+
+    **Example:**
+
+    ```json
+    {
+      "name": "codesight_get_wiki_article",
+      "arguments": {
+        "article": "auth"
+      }
+    }
+    ```
+  </Accordion>
+
+  <Accordion title="codesight_lint_wiki — Wiki health check">
+    Checks the wiki for orphan articles (no cross-links), missing expected articles, and content that may be stale relative to the current codebase.
+
+    **When to use:** After significant code changes, to verify the wiki is still accurate and well-linked.
+
+    **Parameters:**
+
+    | Parameter | Type | Required | Description |
+    |---|---|---|---|
+    | `directory` | string | No | Directory (defaults to cwd) |
+
+    **Example:**
+
+    ```json
+    {
+      "name": "codesight_lint_wiki",
+      "arguments": {}
+    }
+    ```
+  </Accordion>
+
+  <Accordion title="codesight_get_knowledge — Knowledge map from markdown notes">
+    Returns the knowledge map generated from your project's markdown notes (ADRs, meeting notes, retrospectives, specs, research). Shows decisions made, open questions, recurring themes, people mentioned, and an index of all notes by type.
+
+    **When to use:** When you need project context beyond code — why decisions were made, what was debated, what questions remain open. Complements the code context map with the human decisions layer.
+
+    Requires running `npx codesight --mode knowledge` first to generate `.codesight/KNOWLEDGE.md`.
+
+    **Parameters:**
+
+    | Parameter | Type | Required | Description |
+    |---|---|---|---|
+    | `directory` | string | No | Directory (defaults to cwd) |
+
+    **Example:**
+
+    ```json
+    {
+      "name": "codesight_get_knowledge",
+      "arguments": {}
+    }
+    ```
+  </Accordion>
+</AccordionGroup>

@@ -1,0 +1,97 @@
+{
+  "projectType": "cli-tool",
+  "projectName": "codesight",
+  "projectDescription": "A zero-dependency CLI that generates a compact AI context map of any codebase—routes, schema, components, and dependencies—saving thousands of tokens per conversation in Claude Code, Cursor, Copilot, Codex, and more.",
+  "theme": "luma",
+  "primaryColor": "#848c8e",
+  "lightColor": "#11161e",
+  "darkColor": "#cfd0d2",
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": [
+              "introduction",
+              "quickstart",
+              "how-it-works"
+            ]
+          },
+          {
+            "group": "Core Features",
+            "pages": [
+              "features/context-map",
+              "features/wiki",
+              "features/blast-radius",
+              "features/mcp-server"
+            ]
+          },
+          {
+            "group": "Guides",
+            "pages": [
+              "guides/ai-tool-profiles",
+              "guides/knowledge-mode",
+              "guides/ci-and-automation",
+              "guides/visual-report"
+            ]
+          },
+          {
+            "group": "Reference",
+            "pages": [
+              "reference/cli-options",
+              "reference/supported-stacks",
+              "reference/mcp-tools",
+              "reference/configuration",
+              "reference/token-benchmarks"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "AST-precision context extraction for TypeScript with regex fallback for 13+ languages",
+    "30+ framework route detectors (Express, Next.js, FastAPI, Rails, Laravel, and more)",
+    "13 ORM schema parsers (Drizzle, Prisma, SQLAlchemy, ActiveRecord, and more)",
+    "Wiki knowledge base generation for persistent per-session codebase context",
+    "13-tool MCP server for on-demand context queries from Claude Code and Cursor",
+    "Blast radius analysis via BFS through the import graph",
+    "AI config file generation for Claude Code, Cursor, Copilot, Codex, and Windsurf",
+    "Knowledge mode for mapping markdown notes, ADRs, and meeting notes",
+    "Zero runtime dependencies — borrows TypeScript compiler from the target project",
+    "185–2800ms scan time across projects of all sizes"
+  ],
+  "publicApiSurface": [
+    "npx codesight",
+    "npx codesight --wiki",
+    "npx codesight --init",
+    "npx codesight --open",
+    "npx codesight --mcp",
+    "npx codesight --blast <file>",
+    "npx codesight --profile <tool>",
+    "npx codesight --benchmark",
+    "npx codesight --watch",
+    "npx codesight --hook",
+    "npx codesight --mode knowledge [dir]",
+    "npx codesight --json",
+    "npx codesight --max-tokens <n>",
+    "npx codesight --since <ref>",
+    "npx codesight -o <dir>",
+    "npx codesight -d <depth>",
+    "MCP: codesight_scan",
+    "MCP: codesight_get_summary",
+    "MCP: codesight_get_routes",
+    "MCP: codesight_get_schema",
+    "MCP: codesight_get_blast_radius",
+    "MCP: codesight_get_env",
+    "MCP: codesight_get_hot_files",
+    "MCP: codesight_get_events",
+    "MCP: codesight_get_coverage",
+    "MCP: codesight_refresh",
+    "MCP: codesight_get_wiki_index",
+    "MCP: codesight_get_wiki_article",
+    "MCP: codesight_lint_wiki"
+  ]
+}

@@ -1,0 +1,117 @@
+---
+title: "How it works"
+description: "AST parsing, parallel detectors, and structured output — under the hood."
+---
+
+## Two-phase detection
+
+codesight uses two parsing strategies depending on the project's language. The result of both strategies is the same structured output — the difference is precision.
+
+<Tabs>
+  <Tab title="TypeScript projects">
+    When TypeScript is installed in the project being scanned, codesight uses the actual TypeScript compiler API to parse your code structurally. This is full AST (Abstract Syntax Tree) parsing — not regex guessing.
+
+    The compiler API resolves the real program structure:
+
+    | What AST enables | Regex alone |
+    |---|---|
+    | Follows `router.use('/prefix', subRouter)` chains | Misses nested routers |
+    | Combines `@Controller('users')` + `@Get(':id')` into `/users/:id` | May miss prefix |
+    | Parses `router({ users: userRouter })` tRPC nesting | Line-by-line matching |
+    | Extracts exact Drizzle field types from `.primaryKey().notNull()` chains | Pattern matching |
+    | Gets React props from TypeScript interfaces and destructuring | Regex on `{ prop }` |
+    | Detects middleware in route chains: `app.get('/path', auth, handler)` | Not captured |
+    | Filters out non-route calls like `c.get('userId')` | May false-positive |
+
+    No configuration needed. If TypeScript is in your `node_modules`, AST kicks in automatically. It works with npm, yarn, and pnpm (including strict mode).
+
+    AST detection is reported in the scan output:
+
+    ```
+    Analyzing... done (AST: 60 routes, 18 models, 16 components)
+    ```
+
+    **AST-supported frameworks:** Express, Hono, Fastify, Koa, Elysia (route chains + middleware), NestJS (decorator combining + guards), tRPC (router nesting + procedure types), Drizzle (field chains + relations), TypeORM (entity decorators), React (props from interfaces + destructuring + forwardRef/memo).
+  </Tab>
+  <Tab title="Other languages">
+    For Python, Go, Ruby, Elixir, Java, Kotlin, Rust, PHP, Dart, Swift, C#, and JavaScript projects without TypeScript, codesight uses battle-tested regex detection across 30+ frameworks.
+
+    The same 8 parallel detectors run — routes, schema, components, dependency graph, middleware, config, libraries, and contracts. The output format is identical. The difference is that regex detection cannot resolve prefix chains or cross-file type references the way AST can.
+
+    Detection still covers:
+
+    - Routes across 25+ frameworks (FastAPI, Django, Flask, Gin, Rails, Phoenix, Laravel, Spring Boot, Actix, and more)
+    - Schema models from 13 ORMs (SQLAlchemy, Django ORM, ActiveRecord, Ecto, Eloquent, Entity Framework, GORM, and more)
+    - UI components (Vue, Svelte, Flutter widgets, SwiftUI views)
+    - Import graphs and hot files (by parsing import/require/use statements)
+    - Environment variables, config files, middleware patterns
+
+    Regex detection has zero false positives in benchmark testing across 22 language/framework combinations.
+  </Tab>
+</Tabs>
+
+## Eight parallel detectors
+
+codesight runs all 8 detectors concurrently using `Promise.all`, then merges the results into a single structured output. Each detector is independent and focused on one concern.
+
+| Detector | What it extracts |
+|---|---|
+| **Routes** | Every API endpoint — method, path, URL params, service tags (auth, db, cache, payment, ai, email), handler file location |
+| **Schema** | Every database model — fields, types, primary keys, foreign keys, unique constraints, relations |
+| **Components** | Every UI component — name, file, props (from TypeScript interfaces or destructuring), client/server flags |
+| **Dependency Graph** | Import edges across all source files — identifies hot files (most imported = highest blast radius) |
+| **Middleware** | Auth, rate limiting, CORS, validation, logging, and error handler registrations |
+| **Config** | Every environment variable (required vs has default), config files, package dependencies |
+| **Libraries** | Exported functions, classes, constants, and types with signatures from shared lib files |
+| **Contracts** | URL params, request body types, and response types extracted from route handler signatures |
+
+After the 8 detectors run, a ninth step — contract enrichment — joins route data with type information to annotate each route with its request/response shape.
+
+## Output file structure
+
+All detector results are written to `.codesight/` in your project root:
+
+```
+.codesight/
+  CODESIGHT.md     Combined context map — everything merged into one file
+  routes.md        Routes with method, path, params, tags, and handler location
+  schema.md        Models with all fields, types, constraints, and relations
+  components.md    UI components with props list
+  libs.md          Library exports with function signatures
+  config.md        Env vars, config files, and key dependencies
+  middleware.md    Middleware registrations by type
+  graph.md         Hot files ranked by import count
+  report.html      Interactive HTML dashboard (--open or --html)
+```
+
+`CODESIGHT.md` is the primary output. It combines all detector results into a single file optimized for AI consumption — typically 3K–5K tokens for small-to-medium projects. Your AI loads one file instead of reading dozens of source files.
+
+## Token reduction: two layers
+
+codesight saves tokens at two independent, compounding layers.
+
+**Layer 1 — scan** eliminates manual file exploration. Instead of your AI running glob, grep, and read operations across 40–138 files to understand the project structure, it reads one pre-compiled map.
+
+**Layer 2 — wiki** eliminates loading the full map for every question. `--wiki` generates `.codesight/wiki/` with focused articles per domain (auth, database, payments, etc.). Instead of loading 3K–5K tokens of full context at session start, your AI reads a 200-token index and pulls one relevant article (~160–350 tokens) per question.
+
+```
+Without codesight:   AI reads 26K–47K tokens per session exploring files
+With codesight:      AI reads ~3K–5K tokens (the compiled map)
+With --wiki:         AI reads ~200 tokens at start + ~300 per targeted question
+```
+
+The two layers are independent. You can use the scan output alone and get 7x–17x token reduction. Add `--wiki` and targeted queries drop to 60x–131x reduction compared to manual exploration.
+
+Real benchmark results from production codebases:
+
+| Project | Manual exploration | Scan only | Scan + wiki (targeted) | Total reduction |
+|---|---|---|---|---|
+| SaaS A (Hono + Drizzle, 138 files) | 46,020 tokens | 3,936 tokens | ~550 tokens | **83.7x** |
+| SaaS B (Hono + Drizzle, 53 files) | 26,130 tokens | 3,629 tokens | ~440 tokens | **59.4x** |
+| SaaS C (FastAPI + MongoDB, 40 files) | 47,450 tokens | 4,162 tokens | ~360 tokens | **131.8x** |
+
+The wiki's "targeted" number is reading `index.md` at session start (~200 tokens) plus one relevant article (~160–350 tokens). The AI never loads the full context map for focused questions.
+
+<Tip>
+  The wiki is persistent — it lives in `.codesight/wiki/`, committed to git. Every new AI session starts with full codebase knowledge from the first message. Use `--watch` to keep it current as you code, or `--hook` to regenerate on every commit.
+</Tip>

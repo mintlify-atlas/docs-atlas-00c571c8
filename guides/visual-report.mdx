@@ -1,0 +1,86 @@
+---
+title: "Visual report"
+description: "Open an interactive HTML dashboard to explore routes, schema, dependencies, and token savings."
+---
+
+The visual report is an interactive HTML dashboard that renders everything codesight extracted from your project — routes, schema, components, dependencies, environment variables, and token savings — in a browser-based UI.
+
+## Opening the report
+
+```bash
+npx codesight --open
+```
+
+This runs a full scan and opens `report.html` directly in your default browser.
+
+To generate the file without opening it:
+
+```bash
+npx codesight --html
+```
+
+<Note>
+The report is generated as `report.html` inside `.codesight/`. The full path is `.codesight/report.html`.
+</Note>
+
+## What the report shows
+
+### Token savings summary
+
+The top of the report shows a token savings hero stat — the number of tokens saved per conversation by using the codesight context map instead of manual file exploration. Below it: the output token count (the size of `CODESIGHT.md`), the estimated exploration cost without codesight, and the total file count scanned.
+
+### Stats overview
+
+A grid of counters shows at a glance:
+
+- **Routes** detected
+- **Models** (schema definitions)
+- **Components** (UI)
+- **Libraries** (exported functions)
+- **Env vars**
+- **Middleware** layers
+- **Import links** (edges in the dependency graph)
+
+### Routes table
+
+Every detected API route in a table with:
+
+- **Method badge** — color-coded `GET`, `POST`, `PUT`, `PATCH`, `DELETE`
+- **Path** — with URL parameters inline (e.g. `params: id`)
+- **Contract** — request and response types where detected
+- **Tags** — what the route touches: `auth`, `db`, `cache`, `payment`, `email`, `ai`, `queue`
+- **File** — the source file where the handler lives
+
+### Schema cards
+
+One card per database model, showing:
+
+- Model name and ORM
+- Every field with its type and flags (`pk`, `fk`, `unique`, `required`, `default`)
+- Relations (e.g. `ownerId → user.id`)
+
+### Dependency hot files
+
+The files imported by the most other files in your project, shown as cards with an impact bar proportional to their import count. Changing these files has the widest blast radius — more downstream files break.
+
+### Environment variable audit
+
+A table of every environment variable found across the codebase:
+
+- **Variable name**
+- **Status** — `required` (no default) or `has default`
+- **Source** — the file where it is referenced
+
+### Middleware
+
+Cards showing detected middleware layers — auth, rate limiting, CORS, validation, logging, and error handlers — with the file where each is defined.
+
+## Use cases
+
+**Onboarding new team members** — share the report link or commit `.codesight/report.html` so new developers can explore the project structure visually before reading source code.
+
+**Reviewing project architecture** — use the routes table and schema cards to get an overview of the API surface and data model without navigating the file tree.
+
+**Identifying high-risk files** — the dependency hot files section shows which files carry the most downstream risk, helping prioritize careful review before making changes.
+
+**Token budget planning** — the savings summary tells you exactly how much context codesight is compressing, which is useful when working within token limits for specific AI tools.

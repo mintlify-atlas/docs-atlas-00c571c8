@@ -1,0 +1,134 @@
+---
+title: "CI and automation"
+description: "Keep your context map fresh automatically with GitHub Actions, watch mode, and git hooks."
+---
+
+A stale context map gives your AI assistant wrong information. The most reliable way to keep `.codesight/` current is to regenerate it automatically — on every push, on every save, or on every commit. codesight supports all three approaches.
+
+## GitHub Actions
+
+Run codesight on every push and upload the output as a build artifact. Commit the `.codesight/` directory to your repository to make context available to every developer and AI session from the first checkout.
+
+<Steps>
+  <Step title="Add the workflow file">
+    Create `.github/workflows/codesight.yml` in your repository:
+
+    <CodeGroup>
+      ```yaml codesight.yml
+      name: codesight
+      on: [push]
+      jobs:
+        scan:
+          runs-on: ubuntu-latest
+          steps:
+            - uses: actions/checkout@v4
+            - uses: actions/setup-node@v4
+              with:
+                node-version: 20
+            - run: npm install -g codesight && codesight
+            - uses: actions/upload-artifact@v4
+              with:
+                name: codesight
+                path: .codesight/
+      ```
+    </CodeGroup>
+  </Step>
+  <Step title="Commit .codesight/ to git">
+    Add `.codesight/` to your repository so the context map is available without running a scan locally:
+
+    ```bash
+    git add .codesight/
+    git commit -m "add codesight context map"
+    ```
+
+    The CI step will keep it updated on every push.
+  </Step>
+  <Step title="Add knowledge mode (optional)">
+    If your team maintains markdown notes, ADRs, or meeting records, add a second step:
+
+    ```yaml
+    - run: codesight --mode knowledge ./docs
+    ```
+
+    This writes `.codesight/KNOWLEDGE.md` alongside the code context map.
+  </Step>
+</Steps>
+
+<Tip>
+Add `--wiki` to the CI command (`codesight --wiki`) to also generate the wiki knowledge base in CI. The wiki articles are committed alongside `CODESIGHT.md` and are available to every AI session without a local scan.
+</Tip>
+
+## Watch mode
+
+Watch mode re-scans automatically whenever source files change. Use it during active development to keep the context map current without thinking about it.
+
+```bash
+npx codesight --watch
+```
+
+<Steps>
+  <Step title="Start watch mode">
+    Run in your project root. codesight will scan immediately, then watch for changes:
+
+    ```bash
+    npx codesight --watch
+    ```
+  </Step>
+  <Step title="Edit your code">
+    codesight monitors `.ts`, `.js`, `.py`, `.go`, `.prisma`, `.env`, and other source and config file types. When a watched file changes, it logs which files changed and re-scans.
+
+    Ignored automatically: `node_modules/`, build output directories, and non-code files.
+  </Step>
+  <Step title="Combine with --wiki for always-fresh wiki">
+    ```bash
+    npx codesight --wiki --watch
+    ```
+
+    Every time a source file changes, codesight re-scans and regenerates all wiki articles. Your AI assistant always has current navigation articles when it reads `index.md`.
+  </Step>
+</Steps>
+
+<Tip>
+`--wiki --watch` together is the recommended setup for teams using Claude Code or Cursor with wiki-based context. The wiki index stays accurate as routes and models are added or renamed.
+</Tip>
+
+## Git hook
+
+The git hook regenerates the context map automatically on every commit. Once installed, context stays fresh without any manual steps.
+
+```bash
+npx codesight --hook
+```
+
+<Steps>
+  <Step title="Install the hook">
+    Run once in your project root:
+
+    ```bash
+    npx codesight --hook
+    ```
+
+    This installs a pre-commit hook at `.git/hooks/pre-commit`. The hook runs `npx codesight` (and `--wiki` if you have a wiki) before each commit completes.
+  </Step>
+  <Step title="Commit as normal">
+    From this point on, every `git commit` automatically re-scans the project and updates `.codesight/CODESIGHT.md` before the commit is recorded.
+  </Step>
+  <Step title="Include .codesight/ in the commit">
+    The hook updates the files before the commit, so you can stage `.codesight/` to include the updated context map in the same commit:
+
+    ```bash
+    git add .codesight/
+    git commit -m "your commit message"
+    ```
+  </Step>
+</Steps>
+
+## Choosing an approach
+
+| Approach | Best for |
+|---|---|
+| **GitHub Actions** | Teams — keeps the committed context map current on every push |
+| **Watch mode** | Solo development — real-time updates while coding |
+| **Git hook** | Any workflow — automatic updates tied to commit history |
+
+The approaches are compatible. A typical setup uses the git hook locally for real-time updates and GitHub Actions in CI to ensure the committed `.codesight/` stays current for the whole team.

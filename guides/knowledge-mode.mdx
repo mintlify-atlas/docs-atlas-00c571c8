@@ -1,0 +1,109 @@
+---
+title: "Knowledge mode"
+description: "Map decision records, meeting notes, ADRs, and markdown notes into a compact AI context primer."
+---
+
+Code tells an AI what your project does. Knowledge mode tells it why decisions were made.
+
+Meeting notes, architecture decision records (ADRs), retrospectives, and project specs carry context that is not in the codebase. When an AI assistant doesn't have that context, it can't reason about tradeoffs your team already evaluated, constraints that shaped the current design, or decisions that were explicitly rejected. Knowledge mode extracts that context from your markdown notes and compiles it into a single AI-readable file.
+
+## Running knowledge mode
+
+```bash
+npx codesight --mode knowledge              # Scan current directory for .md files
+npx codesight --mode knowledge ~/vault      # Scan an Obsidian vault
+npx codesight --mode knowledge ./docs       # Scan a project docs folder
+```
+
+The output is written to `.codesight/KNOWLEDGE.md`.
+
+## What `KNOWLEDGE.md` contains
+
+codesight reads every `.md` file in the target directory, classifies each one by note type, and extracts structured context. The result is a compact primer:
+
+```markdown
+# Knowledge Map — my-project
+> 47 notes · 12 decisions · 8 open questions · 2025-09-01 → 2026-04-01
+
+## Key Decisions (12)
+- [2026-03-20] Going with Polar.sh over Stripe Connect — simpler global payments
+- [2026-03-15] Decided to use PostgreSQL — better JSON support and Drizzle compatibility
+- [2026-02-10] Will use Redis for rate limiting — BullMQ already in stack
+
+## Open Questions (8)
+- Should we support PayPal later?
+- When do we start the Stripe marketplace application?
+
+## Note Index (47)
+
+### Decision Records (8)
+- `decisions/adr-002-payments.md` — 2026-03-20 — Going with Polar.sh over Stripe Connect
+- `decisions/adr-001-database.md` — 2026-03-15 — We need a relational database...
+
+### Meeting Notes (14)
+### Retrospectives (6)
+### Specs & PRDs (5)
+### Research (4)
+```
+
+## Auto-detected note types
+
+codesight identifies note types using filename signals first, then falls back to content patterns:
+
+| Note type | Detection signals |
+|---|---|
+| Decision records | ADR format (`## Decision` section), "decided to", "going with", "chose X over Y" |
+| Meeting notes | `Attendees:`, `Action items:`, filename contains `standup`, `sync`, `1on1` |
+| Retrospectives | "What went well", "Stop doing", filename contains `retro`, `retrospective` |
+| Specs / PRDs | `## Goals`, `## Requirements`, filename contains `prd`, `spec`, `roadmap` |
+| Research | Filename contains `research`, `analysis`, `benchmark`, `comparison` |
+| Session logs | Filename contains `session`, `daily`, `weekly` |
+
+Standard project files (`README.md`, `CHANGELOG.md`, `CONTRIBUTING.md`, etc.) are always classified as general and excluded from the structured output.
+
+## Supported formats
+
+Knowledge mode handles any folder of markdown files. It also handles format-specific features:
+
+<AccordionGroup>
+  <Accordion title="Obsidian vaults">
+    Parses YAML frontmatter, resolves `[[backlinks]]` to their target notes, and extracts `#tags` from both frontmatter and inline content. Notes referenced by two or more other notes are identified as hub notes.
+  </Accordion>
+  <Accordion title="Notion exports">
+    Reads `.md` files exported from Notion, including frontmatter fields like `date`, `created`, and `tags`. Date extraction works from both frontmatter and filenames (e.g. `2026-03-20-meeting.md`).
+  </Accordion>
+  <Accordion title="ADR tooling">
+    Compatible with `adr-tools`, `Log4brains`, and raw markdown ADR conventions. Recognizes `## Decision`, `## Context`, `## Status`, and `## Consequences` sections. Files named `adr-NNN-*.md` are classified as decision records automatically.
+  </Accordion>
+  <Accordion title="Any markdown folder">
+    If your team keeps notes in a plain `docs/` or `notes/` directory with no particular convention, knowledge mode still works — it falls back to content-based classification.
+  </Accordion>
+</AccordionGroup>
+
+## Using `CODESIGHT.md` and `KNOWLEDGE.md` together
+
+These two files cover complementary concerns:
+
+```
+Read .codesight/CODESIGHT.md   → what the code does
+Read .codesight/KNOWLEDGE.md   → why decisions were made
+```
+
+`CODESIGHT.md` gives your AI assistant the project's routes, schema, components, and dependency graph — the structural facts about the codebase. `KNOWLEDGE.md` gives it the decision history, open questions, and meeting context that explains why the codebase looks the way it does.
+
+Loading both at the start of a session gives the AI assistant the full picture: architectural knowledge from the code plus institutional knowledge from your notes.
+
+## CI integration
+
+Add knowledge mode alongside your existing codesight step so both files stay current on every push:
+
+```yaml
+- run: npm install -g codesight && codesight
+- run: codesight --mode knowledge ./docs
+- uses: actions/upload-artifact@v4
+  with:
+    name: codesight
+    path: .codesight/
+```
+
+Both `CODESIGHT.md` and `KNOWLEDGE.md` are written to `.codesight/` and can be committed to git so every session starts with up-to-date context.

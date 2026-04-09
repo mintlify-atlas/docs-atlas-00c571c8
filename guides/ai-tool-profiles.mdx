@@ -1,0 +1,133 @@
+---
+title: "AI tool profiles"
+description: "Generate optimized configuration files for Claude Code, Cursor, Copilot, Codex, and Windsurf."
+---
+
+codesight can write configuration files that prime your AI tool with full project context before you type a single prompt. There are two ways to do this: generate all five files at once with `--init`, or generate a single optimized file for your specific tool with `--profile`.
+
+## `--init`: all tools at once
+
+```bash
+npx codesight --init
+```
+
+Writes five files in one command — one for each supported AI tool:
+
+| File | Tool |
+|---|---|
+| `CLAUDE.md` | Claude Code |
+| `.cursorrules` | Cursor |
+| `.github/copilot-instructions.md` | GitHub Copilot |
+| `codex.md` | OpenAI Codex CLI |
+| `AGENTS.md` | OpenAI Codex agents |
+
+Each file is pre-filled with your project's stack, architecture, high-impact files, and required environment variables. If a file already exists, codesight checks whether it already references codesight context — if not, it appends a context section rather than overwriting.
+
+<Note>
+When using `--init`, GitHub Copilot's file (`.github/copilot-instructions.md`) is only written if a `.github/` directory already exists. When using `--profile copilot`, codesight creates the `.github/` directory if it does not exist.
+</Note>
+
+## `--profile`: one optimized file
+
+```bash
+npx codesight --profile <tool>
+```
+
+Generates a single config file tuned specifically for that tool — with tool-specific instructions on how to use codesight outputs, not just generic project context.
+
+<Tabs>
+  <Tab title="Claude Code">
+    ```bash
+    npx codesight --profile claude-code
+    ```
+
+    Writes to: `CLAUDE.md`
+
+    Includes a mandatory two-step rule:
+
+    1. **Orient** — use wiki articles to find where things live
+    2. **Verify** — read the actual source files listed before writing any code
+
+    Also includes MCP tool instructions for on-demand queries:
+
+    ```
+    - codesight_get_wiki_article — read a specific wiki article by name
+    - codesight_get_wiki_index   — get the wiki index
+    - codesight_get_summary      — quick project overview
+    - codesight_get_routes       — filtered routes (e.g. --prefix /api/users)
+    - codesight_get_blast_radius — impact analysis before changing a file
+    - codesight_get_schema       — specific model details
+    ```
+
+    The profile instructs Claude to read files in order at session start:
+
+    1. `.codesight/wiki/index.md` — orientation map (~200 tokens)
+    2. `.codesight/wiki/overview.md` — architecture overview (~500 tokens)
+    3. Domain article (e.g. `.codesight/wiki/auth.md`) → then read those source files
+    4. `.codesight/CODESIGHT.md` — full context map for deep exploration
+  </Tab>
+  <Tab title="Cursor">
+    ```bash
+    npx codesight --profile cursor
+    ```
+
+    Writes to: `.cursorrules`
+
+    Instructs Cursor to use the codesight context map instead of crawling the file tree:
+
+    1. Read `.codesight/CODESIGHT.md` first for full project structure
+    2. Use `.codesight/routes.md` to find relevant API handlers
+    3. Use `.codesight/schema.md` to understand data models
+    4. Use `.codesight/graph.md` to check blast radius before changes
+  </Tab>
+  <Tab title="Copilot">
+    ```bash
+    npx codesight --profile copilot
+    ```
+
+    Writes to: `.github/copilot-instructions.md`
+
+    Points Copilot to `.codesight/CODESIGHT.md` for full architecture context. Creates the `.github/` directory automatically if it does not already exist.
+  </Tab>
+  <Tab title="Codex">
+    ```bash
+    npx codesight --profile codex
+    ```
+
+    Writes to: `codex.md`
+
+    Instructs Codex to read `.codesight/CODESIGHT.md` before exploring files, with direct references to routes, schema, and dependency files:
+
+    ```
+    Routes:       .codesight/routes.md
+    Schema:       .codesight/schema.md
+    Dependencies: .codesight/graph.md
+    ```
+  </Tab>
+  <Tab title="Windsurf">
+    ```bash
+    npx codesight --profile windsurf
+    ```
+
+    Writes to: `.windsurfrules`
+
+    Instructs Windsurf to read `.codesight/CODESIGHT.md` for the full project map before exploring files, with pointers to routes and dependency analysis.
+  </Tab>
+</Tabs>
+
+## What each file contains
+
+All profile files share the same compact project summary at the top (~1–2K tokens):
+
+- **Stack** — detected frameworks, ORM, and language
+- **Monorepo workspaces** (if applicable)
+- **Route count, model count, env var count, import link count**
+- **API areas** — top-level route path prefixes
+- **High-impact files** — the files imported by the most other files (changing them has the widest blast radius)
+- **Required environment variables** — those without default values
+
+Below the summary, each file adds tool-specific instructions that tell the AI how to navigate codesight's output effectively.
+
+<Tip>
+Run `--profile` after every major refactor to keep the tool-specific instructions current. Or use `--watch` or `--hook` to regenerate automatically.
+</Tip>

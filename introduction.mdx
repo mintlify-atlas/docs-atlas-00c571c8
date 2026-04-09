@@ -1,0 +1,55 @@
+---
+title: "Introduction"
+description: "Universal AI context generator. Save thousands of tokens per conversation in Claude Code, Cursor, Copilot, Codex, and more."
+---
+
+codesight is a zero-dependency CLI that scans any codebase and produces a compact, structured context map—routes, schema, components, dependencies, and more—in a single file your AI can read instead of exploring dozens of files on its own.
+
+Run it once. Your AI assistant starts every conversation with full project understanding.
+
+<CardGroup cols={2}>
+  <Card title="Quickstart" icon="rocket" href="/quickstart">
+    Get up and running in one command
+  </Card>
+  <Card title="How it works" icon="gear" href="/how-it-works">
+    AST parsing, detectors, and output structure
+  </Card>
+  <Card title="MCP Server" icon="server" href="/features/mcp-server">
+    14 on-demand tools for Claude Code and Cursor
+  </Card>
+  <Card title="CLI Reference" icon="terminal" href="/reference/cli-options">
+    Every flag and option documented
+  </Card>
+</CardGroup>
+
+## Why codesight
+
+When you start a conversation with Claude Code, Cursor, or Copilot, your AI has to figure out what your project does. It reads files, runs greps, follows imports—spending 26,000–47,000 tokens just to understand the codebase before it can help you.
+
+codesight pre-compiles that exploration into a single structured markdown file. Instead of spending tokens on discovery, your AI reads one file and starts productive immediately.
+
+| Without codesight | With codesight |
+|---|---|
+| AI explores 40–138 files per session | AI reads one pre-compiled map |
+| 26K–47K tokens on exploration | 3K–5K tokens total |
+| Full exploration every new conversation | Persistent context across sessions |
+
+## Key features
+
+- **Zero dependencies** — borrows the TypeScript compiler from your project; nothing to install globally
+- **30+ framework detectors** — routes from Express, Next.js, FastAPI, Rails, Laravel, and more
+- **13 ORM parsers** — schema from Drizzle, Prisma, SQLAlchemy, ActiveRecord, and more
+- **AST precision** — uses the TypeScript compiler API when available; regex fallback for all other languages
+- **Wiki knowledge base** — persistent, session-spanning context that cuts token usage by up to 131x
+- **14-tool MCP server** — Claude Code and Cursor can query routes, schema, and blast radius on demand
+- **Blast radius** — BFS through the import graph to find all files affected by a change
+- **AI config generation** — writes CLAUDE.md, .cursorrules, codex.md, and more in one command
+
+## Works with
+
+Claude Code, Cursor, GitHub Copilot, OpenAI Codex, Windsurf, Cline, Aider, and anything that reads markdown.
+
+## Supported languages
+
+TypeScript, JavaScript, Python, Go, Ruby, Elixir, Java, Kotlin, Rust, PHP, Dart, Swift, and C#.
+TypeScript projects get full AST precision. All other languages use battle-tested regex detection across 30+ frameworks.

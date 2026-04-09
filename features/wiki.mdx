@@ -1,0 +1,103 @@
+---
+title: "Wiki knowledge base"
+description: "Persistent, session-spanning codebase knowledge that loads in 200 tokens instead of 5,000."
+---
+
+The wiki is a second savings layer on top of the base context map. Instead of loading the full 3,000–5,000 token context map at the start of every conversation, your AI reads a 200-token index and pulls exactly the article it needs.
+
+The wiki is compiled from AST — not an LLM. Zero API calls. Runs in ~200ms.
+
+## How it compounds on base scan savings
+
+The [base context map](/features/context-map) already eliminates manual file exploration (7x–12x reduction). The wiki eliminates loading the full map for every question.
+
+| Question | Without wiki | With wiki |
+|---|---|---|
+| "How does auth work?" | ~12,000 tokens (reads 8+ files) | ~300 tokens (`auth.md`) |
+| "What models exist?" | ~5,000 tokens (`CODESIGHT.md`) | ~400 tokens (`database.md`) |
+| New session start | ~5,000 tokens (full reload) | ~200 tokens (`index.md`) |
+
+### Three-level token reduction
+
+| Project | Manual exploration | codesight scan | wiki (targeted) | Total reduction |
+|---|---|---|---|---|
+| **SaaS A** | 46,020 tokens | 3,936 tokens (11.7x) | ~550 tokens | **83.7x** |
+| **SaaS B** | 26,130 tokens | 3,629 tokens (7.2x) | ~440 tokens | **59.4x** |
+| **SaaS C** | 47,450 tokens | 4,162 tokens (11.4x) | ~360 tokens | **131.8x** |
+
+The "targeted" number reflects reading `index.md` at session start (~200 tokens) plus one relevant article (~160–350 tokens depending on project size). **Average combined reduction: 91x.**
+
+The two savings layers are independent and compound:
+
+- **Layer 1 — base scan** eliminates manual file exploration. Instead of your AI globbing and grepping across 40–138 files, it reads one pre-compiled map.
+- **Layer 2 — wiki** eliminates loading the full map for every question. Instead of 3,000–5,000 tokens at session start, your AI reads a 200-token index and one relevant article per question.
+
+## Wiki directory structure
+
+Running `npx codesight --wiki` generates `.codesight/wiki/`:
+
+```
+.codesight/wiki/
+  index.md      — catalog of all articles (~200 tokens) — read this at session start
+  overview.md   — architecture, subsystems, high-impact files (~500 tokens)
+  auth.md       — auth routes, middleware, session flow
+  payments.md   — payment routes, webhook handling, billing flow
+  database.md   — all models, fields, relations, high-impact DB files
+  users.md      — user management routes and related models
+  ui.md         — UI components with props
+  log.md        — append-only record of every wiki operation
+```
+
+Each article covers one subsystem in narrative form. Domain articles (auth, payments, users, etc.) are generated automatically from your route and schema structure — no configuration needed.
+
+## How to generate
+
+```bash
+npx codesight --wiki
+```
+
+Run this after the initial scan. The wiki is generated in `.codesight/wiki/` and is ready to commit.
+
+## Auto-regeneration
+
+### Watch mode
+
+Keep the wiki current as you code. Triggers a re-scan and wiki update whenever source or config files change:
+
+```bash
+npx codesight --wiki --watch
+```
+
+Only watches relevant files (`.ts`, `.js`, `.py`, `.go`, `.prisma`, `.env`, etc.). Ignores `node_modules`, build output, and non-code files.
+
+### Git hook
+
+Regenerate on every commit so the wiki is always in sync with the codebase:
+
+```bash
+npx codesight --hook
+```
+
+This installs a pre-commit hook that runs `npx codesight --wiki` automatically.
+
+<Note>
+The wiki lives in `.codesight/wiki/` and should be committed to git. This means every new Claude Code, Cursor, or Codex session starts with full codebase knowledge from the first message — no re-scanning, no cold start.
+</Note>
+
+## MCP tools for wiki access
+
+When running as an [MCP server](/features/mcp-server), three tools expose the wiki to your AI assistant:
+
+| Tool | What it does |
+|---|---|
+| `codesight_get_wiki_index` | Get the wiki catalog (~200 tokens) at session start |
+| `codesight_get_wiki_article` | Read one article by name: `auth`, `database`, `payments`, etc. |
+| `codesight_lint_wiki` | Health check: orphan articles, missing cross-links, stale content |
+
+### Example: targeted query via MCP
+
+Instead of loading the full `CODESIGHT.md`, the AI calls `codesight_get_wiki_article` with `article="auth"` and gets back the `auth.md` article — ~350 tokens covering auth routes, middleware, session flow, and related models.
+
+**"How does auth work?" — without wiki:** loads `CODESIGHT.md` (3,945 tokens). **With wiki:** reads `auth.md` (~350 tokens). **11x improvement per targeted question, 84x total vs manual exploration.**
+
+The key difference from general-purpose wiki tools: codesight already knows your routes, schema, blast radius, and middleware from AST. The wiki is a narrative layer on top of data your codebase already contains — no LLM needed to extract code structure.
